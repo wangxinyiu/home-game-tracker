@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh" style="color-scheme: light;">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light only">
+    <title>牌局记录</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; 
+            background: #fdf5f3; 
+            min-height: 100vh; 
+            color: #3a2a2e; 
+            padding: 20px;
+            color-scheme: light;
+        }
+        .container { max-width: 1000px; margin: 0 auto; }
+        
+        h1 { 
+            text-align: center; 
+            margin-bottom: 40px; 
+            font-size: 2.5em;
+        }
+        h1 .title { 
+            background: linear-gradient(90deg, #d4727e, #e8a0b0, #d4727e); 
+            -webkit-background-clip: text; 
+            -webkit-text-fill-color: transparent;
+            background-size: 200% auto;
+            animation: shine 3s linear infinite;
+        }
+        @keyframes shine { to { background-position: 200% center; } }
+        
+        .nav-tabs {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            justify-content: center;
+        }
+        .nav-tab {
+            padding: 12px 30px;
+            border-radius: 30px;
+            cursor: pointer;
+            background: rgba(180,130,140,0.08);
+            font-weight: 500;
+            transition: all 0.3s;
+            border: 1px solid rgba(180,130,140,0.12);
+            color: #8a6a70;
+            font-size: 0.95em;
+            letter-spacing: 0.3px;
+        }
+        .nav-tab:hover { background: rgba(180,130,140,0.15); }
+        .nav-tab.active { background: linear-gradient(135deg, #d4727e, #c4636f); color: #fff; font-weight: 600; border-color: transparent; box-shadow: 0 3px 12px rgba(212,114,126,0.3); }
+        
+        .page { display: none; }
+        .page.active { display: block; }
+        
+        .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 25px; margin-bottom: 35px; }
+        
+        .player-card { 
+            background: #fff;
+            border-radius: 24px; 
+            padding: 32px;
+            border: 1px solid rgba(212,114,126,0.12);
+            box-shadow: 0 4px 20px rgba(180,130,140,0.12), 0 1px 3px rgba(0,0,0,0.04);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        .player-card:hover { transform: translateY(-5px); box-shadow: 0 12px 32px rgba(180,130,140,0.18), 0 2px 6px rgba(0,0,0,0.06); }
+        
+        .player-card h2 { margin-bottom: 20px; font-size: 1.5em; display: flex; align-items: center; gap: 10px; }
+        .player-card h2::before { content: '♠'; opacity: 0.5; }
+        .player-card.xinyi h2 { color: #a855f7; }
+        .player-card.zhentao h2 { color: #4facfe; }
+        .player-card.xinyi { border-top: 3px solid #a855f7; }
+        .player-card.zhentao { border-top: 3px solid #4facfe; }
+        
+        .stat-row { display: flex; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid rgba(180,130,140,0.08); }
+        .stat-row:last-child { border: none; }
+        .stat-row span:first-child { color: #b08a90; font-size: 0.9em; }
+        .stat-row span:last-child { font-weight: 600; }
+        
+        .positive { color: #22a55a; }
+        .negative { color: #e04848; }
+        .big-number { font-size: 2.2em; font-weight: 700; letter-spacing: -1px; }
+        
+        .month-filter { 
+            display: flex; 
+            align-items: center; 
+            gap: 15px; 
+            margin-bottom: 25px;
+            background: #fff;
+            padding: 15px 20px;
+            border-radius: 16px;
+            border: 1px solid rgba(180,130,140,0.12);
+            box-shadow: 0 2px 10px rgba(180,130,140,0.08);
+        }
+        .month-filter label { color: #b08a90; font-size: 0.9em; }
+        .month-filter select {
+            padding: 10px 15px;
+            border-radius: 10px;
+            border: 1px solid rgba(180,130,140,0.25);
+            background: #fff;
+            color: #3a2a2e;
+            font-size: 1em;
+            cursor: pointer;
+        }
+        .month-filter select option { background: #fff; color: #3a2a2e; }
+        
+        .form-section { 
+            background: #fff;
+            border-radius: 20px; 
+            padding: 30px; 
+            margin-bottom: 30px;
+            border: 1px solid rgba(212,114,126,0.12);
+            box-shadow: 0 4px 20px rgba(180,130,140,0.10), 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .form-section h3 { margin-bottom: 24px; color: #d4727e; font-size: 1.35em; letter-spacing: 0.3px; }
+        .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 22px; align-items: start; }
+        @media (max-width: 768px) {
+            .form-grid { grid-template-columns: 1fr 1fr; }
+            .form-grid .form-group:first-child { grid-column: 1 / -1; }
+        }
+        .form-group label { 
+            font-size: 0.85em; 
+            color: #b08a90; 
+            display: block; 
+            margin-bottom: 8px; 
+            padding-left: 4px;
+            letter-spacing: 0.3px; 
+            font-weight: 600;
+        }
+        .form-group .flatpickr-wrapper,
+        .form-group .flatpickr-input { width: 100%; }
+        .form-group .flatpickr-wrapper { display: block; }
+        .form-group > .flatpickr-wrapper { width: 100%; display: block; }
+        .flatpickr-wrapper { width: 100% !important; display: block !important; }
+        .form-group { min-width: 0; }
+        .form-group input, .form-group select { 
+            width: 100%; 
+            padding: 12px 14px; 
+            border: 1px solid rgba(180,130,140,0.07); 
+            border-radius: 12px; 
+            background: #fdf5f3; 
+            color: #3a2a2e; 
+            font-size: 0.95em;
+            color-scheme: light;
+            font-weight: 500;
+            letter-spacing: 0.2px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            height: 44px;
+            box-sizing: border-box;
+        }
+        input.flatpickr-input { padding: 12px 14px !important; }
+        .form-group select {
+            color-scheme: light;
+        }
+        .custom-select {
+            position: relative;
+            width: 100%;
+        }
+        .custom-select-display {
+            padding: 12px 14px;
+            border: 1px solid rgba(180,130,140,0.07);
+            border-radius: 12px;
+            background: #fdf5f3;
+            color: #3a2a2e;
+            font-size: 0.95em;
+            font-weight: 500;
+            letter-spacing: 0.2px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            height: 44px;
+            box-sizing: border-box;
+        }
+        .custom-select-display:hover { border-color: rgba(212,114,126,0.25); box-shadow: 0 0 0 3px rgba(212,114,126,0.06); }
+        .custom-arrow { color: #d4727e; font-size: 1.2em; line-height: 1; }
+        .custom-select-options {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0; right: 0;
+            background: #fdf5f3;
+            border: 1px solid rgba(180,130,140,0.12);
+            border-radius: 12px;
+            box-shadow: 0 12px 32px rgba(180,130,140,0.2);
+            z-index: 100;
+            overflow: hidden;
+            padding: 4px;
+        }
+        .custom-select-options div {
+            padding: 11px 14px;
+            cursor: pointer;
+            color: #5a4a4e;
+            font-size: 0.9em;
+            font-weight: 500;
+            transition: all 0.15s;
+            border-radius: 8px;
+            margin: 1px 0;
+        }
+        .custom-select-options div:hover { background: rgba(212,114,126,0.1); color: #3a2a2e; }
+        .custom-select-options div.selected { color: #d4727e; font-weight: 600; background: rgba(212,114,126,0.06); }
+        .custom-select.open .custom-select-options { display: block; }
+        .custom-select.open .custom-select-display { border-color: #d4727e; box-shadow: 0 0 0 3px rgba(212,114,126,0.12); }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: #d4727e; box-shadow: 0 0 0 3px rgba(212,114,126,0.12); }
+        .form-group select option { background-color: #fdf5f3; color: #3a2a2e; padding: 8px; }
+        .btn { 
+            padding: 14px 28px; 
+            border: none; 
+            border-radius: 12px; 
+            cursor: pointer; 
+            font-weight: 600; 
+            background: linear-gradient(135deg, #d4727e, #c4636f); 
+            color: #fff; 
+            width: 100%; 
+            margin-top: 15px;
+            font-size: 1em;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 12px rgba(212,114,126,0.3);
+        }
+        .btn:hover { transform: translateY(-1px); background: linear-gradient(135deg, #c4636f, #b5545f); box-shadow: 0 6px 20px rgba(212,114,126,0.4); }
+        
+        .records { 
+            background: #fff;
+            border-radius: 24px; 
+            padding: 28px;
+            border: 1px solid rgba(180,130,140,0.12);
+            box-shadow: 0 4px 20px rgba(180,130,140,0.10), 0 1px 3px rgba(0,0,0,0.04);
+        }
+        
+        .tabs { display: flex; gap: 12px; margin-bottom: 25px; }
+        .tab { 
+            padding: 12px 28px; 
+            border-radius: 30px; 
+            cursor: pointer; 
+            background: rgba(180,130,140,0.08);
+            transition: all 0.3s;
+            font-weight: 500;
+            color: #8a6a70;
+            font-size: 0.95em;
+        }
+        .tab:hover { background: rgba(180,130,140,0.15); }
+        .tab.active { background: linear-gradient(135deg, #d4727e, #c4636f); color: #fff; font-weight: 600; box-shadow: 0 3px 12px rgba(212,114,126,0.3); }
+        
+        .record-item { 
+            display: grid; 
+            grid-template-columns: 100px 80px 1fr 80px 80px 80px 60px; 
+            align-items: center; 
+            padding: 14px 16px; 
+            background: rgba(253,245,243,0.5);
+            border-radius: 12px; 
+            margin-bottom: 8px; 
+            gap: 10px; 
+            font-size: 0.9em;
+            transition: all 0.2s;
+            border: 1px solid rgba(180,130,140,0.06);
+        }
+        .record-item:hover { background: rgba(212,114,126,0.05); border-color: rgba(212,114,126,0.12); }
+        .record-item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        
+        .record-header {
+            display: grid;
+            grid-template-columns: 100px 80px 1fr 80px 80px 80px 60px;
+            padding: 10px 16px;
+            gap: 10px;
+            font-size: 0.8em;
+            color: #b08a90;
+            border-bottom: 1px solid rgba(180,130,140,0.15);
+            margin-bottom: 10px;
+        }
+        
+        .player-tag { padding: 6px 14px; border-radius: 20px; font-size: 0.85em; text-align: center; font-weight: 500; }
+        .player-tag.xinyi { background: rgba(168,85,247,0.1); color: #a855f7; }
+        .player-tag.zhentao { background: rgba(79,172,254,0.1); color: #4facfe; }
+        
+        .profit { font-weight: 700; font-size: 1.1em; }
+        .location { color: #b08a90; font-size: 0.85em; }
+        .del { background: rgba(224,72,72,0.08); border: none; color: #e04848; cursor: pointer; font-size: 0.75em; padding: 8px 12px; border-radius: 8px; transition: all 0.2s; }
+        .del:hover { background: rgba(224,72,72,0.18); }
+        
+        @media (max-width: 768px) { 
+            .stats { grid-template-columns: 1fr; } 
+            .record-item { grid-template-columns: 1fr 1fr; gap: 8px; }
+            .record-header { display: none; }
+            h1 { font-size: 1.8em; }
+            .month-filter { flex-wrap: wrap; }
+            .game-player-row {
+                flex-wrap: wrap;
+            }
+            .game-player-row .game-player-name {
+                width: 100%;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            .game-player-row .tag {
+                width: 100%;
+                margin-bottom: 4px;
+            }
+            .game-player-row input[type="number"] { width: 65px; font-size: 0.85em; }
+            .game-player-row .profit { width: 100%; text-align: right; }
+            .game-card { padding: 18px; }
+            .add-player-row { gap: 6px; }
+            .add-player-row input { min-width: 0; font-size: 0.9em; }
+            .game-actions { flex-wrap: wrap; }
+            .form-grid { grid-template-columns: 1fr 1fr; }
+            .form-grid .form-group:first-child { grid-column: 1 / -1; }
+        }
+        
+        /* 牌局记录样式 */
+        .add-player-row input[type="number"] { -moz-appearance: textfield; }
+        .add-player-row input[type="number"]::-webkit-outer-spin-button,
+        .add-player-row input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .game-card {
+            background: #fff;
+            border-radius: 20px; padding: 28px; margin-bottom: 20px;
+            border: 1px solid rgba(212,114,126,0.12);
+            box-shadow: 0 4px 20px rgba(180,130,140,0.10), 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .game-card.settled { opacity: 0.65; transition: opacity 0.2s; }
+        .game-card.settled:hover { opacity: 0.85; }
+        .game-card h3 { margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+        .game-status { font-size: 0.75em; padding: 4px 12px; border-radius: 20px; }
+        .game-status.active { background: rgba(74,158,110,0.12); color: #4a9e6e; }
+        .game-status.settled { background: rgba(212,114,126,0.12); color: #d4727e; }
+        .game-player-row {
+            display: flex; align-items: center; gap: 12px; padding: 12px 0;
+            border-bottom: 1px solid rgba(180,130,140,0.08); flex-wrap: wrap;
+        }
+        .game-player-row:last-child { border: none; }
+        .game-player-name { font-weight: 600; min-width: 80px; font-size: 0.95em; }
+        .game-player-row .tag { font-size: 0.9em; color: #b08a90; }
+        .game-player-row input {
+            width: 90px; padding: 8px 10px; border: 1px solid rgba(180,130,140,0.07); border-radius: 8px;
+            background: #fdf5f3; color: #3a2a2e; font-size: 0.9em;
+            -moz-appearance: textfield;
+        }
+        .game-player-row input::placeholder { font-size: 0.8em; color: #cbb5b8; }
+        .game-player-row input::-webkit-outer-spin-button,
+        .game-player-row input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .game-btn {
+            padding: 8px 18px; border: none; border-radius: 8px; cursor: pointer;
+            font-size: 0.8em; font-weight: 600; transition: all 0.2s;
+        }
+        .game-btn.buyin { background: rgba(79,172,254,0.15); color: #3a8fd4; }
+        .game-btn.cashout { background: rgba(34,165,90,0.15); color: #1a8a4a; }
+        .game-btn.settle { background: linear-gradient(135deg, #d4727e, #c4636f); color: #fff; padding: 10px 24px; font-weight: 600; box-shadow: 0 3px 10px rgba(212,114,126,0.3); }
+        .game-btn.danger { background: rgba(224,72,72,0.1); color: #e04848; }
+        .game-btn:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
+        .add-player-row { display: flex; gap: 10px; margin-top: 15px; flex-wrap: wrap; }
+        .add-player-row input {
+            flex: 1; min-width: 100px; padding: 10px; border: 1px solid rgba(180,130,140,0.07); border-radius: 8px;
+            background: #fdf5f3; color: #3a2a2e;
+        }
+        .game-actions { display: flex; gap: 10px; margin-top: 15px; }
+        .game-summary { display: flex; gap: 20px; margin: 10px 0 0; font-size: 0.85em; color: #b08a90; flex-wrap: wrap; padding: 0 0 12px; border-bottom: 1px solid rgba(180,130,140,0.1); }
+        
+        /* flatpickr 粉色主题覆盖 */
+        .flatpickr-calendar {
+            background: #fdf5f3 !important;
+            border: 1px solid rgba(180,130,140,0.12) !important;
+            box-shadow: 0 12px 32px rgba(180,130,140,0.2) !important;
+            border-radius: 14px !important;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+            padding: 8px !important;
+        }
+        .flatpickr-months .flatpickr-month { background: #fdf5f3 !important; color: #3a2a2e !important; flex: 1 !important; text-align: center !important; }
+        .flatpickr-current-month .flatpickr-monthDropdown-months { background: #fdf5f3 !important; color: #3a2a2e !important; font-weight: 600 !important; font-size: 0.95em !important; }
+        .flatpickr-current-month input.cur-year { color: #3a2a2e !important; font-weight: 600 !important; margin-left: 8px !important; }
+        .numInputWrapper span { display: none !important; }
+        .flatpickr-months { padding: 0 !important; }
+        .flatpickr-months .flatpickr-prev-month, .flatpickr-months .flatpickr-next-month { color: #d4727e !important; fill: #d4727e !important; padding: 6px 10px !important; }
+        .flatpickr-months .flatpickr-prev-month svg, .flatpickr-months .flatpickr-next-month svg { fill: #d4727e !important; }
+        .flatpickr-months .flatpickr-prev-month:hover, .flatpickr-months .flatpickr-next-month:hover { background: rgba(212,114,126,0.08) !important; border-radius: 8px !important; }
+        .flatpickr-weekdays { background: #fdf5f3 !important; }
+        span.flatpickr-weekday { color: #c4949c !important; font-weight: 600 !important; font-size: 0.75em !important; letter-spacing: 0.5px !important; }
+        .flatpickr-day { color: #3a2a2e !important; border-radius: 8px !important; font-weight: 500 !important; font-size: 0.9em !important; }
+        .flatpickr-day:hover { background: rgba(212,114,126,0.1) !important; border-color: transparent !important; }
+        .flatpickr-day.selected { background: #d4727e !important; border-color: #d4727e !important; color: #fff !important; font-weight: 600 !important; box-shadow: 0 2px 8px rgba(212,114,126,0.3) !important; }
+        .flatpickr-day.today { border-color: #d4727e !important; }
+        .flatpickr-day.prevMonthDay, .flatpickr-day.nextMonthDay { color: #d8c0c4 !important; }
+        .flatpickr-innerContainer { padding: 0 !important; }
+        .flatpickr-rContainer { padding: 0 !important; width: 100% !important; }
+        .flatpickr-days { width: 100% !important; }
+        .dayContainer { padding: 0 !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
+        .flatpickr-weekdaycontainer { width: 100% !important; }
+    </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+</head>
+<body>
+    <div class="container">
+        <h1>🃏 <span class="title">牌局记录</span></h1>
+        
+        <div id="game-page" class="page active">
+            <div class="form-section">
+                <h3>🎲 开新牌局</h3>
+                <div class="form-grid">
+                    <div class="form-group"><label>日期</label><input type="text" id="game_date" placeholder="选择日期" readonly></div>
+                    <div class="form-group"><label>地点</label><input type="text" id="game_location" value="506"></div>
+                    <div class="form-group"><label>类型</label>
+                        <div class="custom-select" id="game_type_wrap">
+                            <div class="custom-select-display" onclick="toggleDropdown(this)">1 / 2 <span class="custom-arrow">▾</span></div>
+                            <div class="custom-select-options">
+                                <div onclick="pickOption(this,'0.5 / 0.5')">0.5 / 0.5</div>
+                                <div onclick="pickOption(this,'1 / 1')">1 / 1</div>
+                                <div class="selected" onclick="pickOption(this,'1 / 2')">1 / 2</div>
+                                <div onclick="pickOption(this,'2 / 5')">2 / 5</div>
+                                <div onclick="pickOption(this,'custom')">自定义...</div>
+                            </div>
+                        </div>
+                        <input type="hidden" id="game_game_type" value="1 / 2">
+                        <input type="text" id="game_game_type_custom" style="display:none" placeholder="如 2 / 5" onblur="if(!this.value){this.style.display='none';document.getElementById('game_type_wrap').style.display='';document.getElementById('game_game_type').value='1 / 2';document.querySelector('#game_type_wrap .custom-select-display').textContent='1 / 2 ';document.querySelector('#game_type_wrap .custom-select-display').innerHTML='1 / 2 <span class=custom-arrow>▾</span>';}">
+                    </div>
+                </div>
+                <button class="btn" onclick="createGame()">开始牌局</button>
+            </div>
+            <div id="gameList"></div>
+        </div>
+    </div>
+    <script>
+        // ---- 牌局记录 ----
+        document.getElementById('game_date').value = new Date().toISOString().slice(0,10);
+
+        function toggleDropdown(el) {
+            el.parentElement.classList.toggle('open');
+        }
+        function pickOption(el, val) {
+            var wrap = el.closest('.custom-select');
+            wrap.classList.remove('open');
+            wrap.querySelectorAll('.custom-select-options div').forEach(function(d){ d.classList.remove('selected'); });
+            el.classList.add('selected');
+            if (val === 'custom') {
+                wrap.style.display = 'none';
+                var customInput = document.getElementById('game_game_type_custom');
+                customInput.style.display = '';
+                customInput.focus();
+            } else {
+                wrap.querySelector('.custom-select-display').innerHTML = val + ' <span class="custom-arrow">▾</span>';
+                document.getElementById('game_game_type').value = val;
+            }
+        }
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.custom-select')) {
+                document.querySelectorAll('.custom-select').forEach(function(s){ s.classList.remove('open'); });
+            }
+        });
+
+        let games = [];
+        
+        async function loadGames() {
+            games = await (await fetch('/api/games')).json();
+            renderGames();
+        }
+        
+        async function createGame() {
+            await fetch('/api/games', {
+                method: 'POST', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({
+                    date: document.getElementById('game_date').value,
+                    location: document.getElementById('game_location').value,
+                    game_type: document.getElementById('game_game_type_custom').style.display!=='none'?document.getElementById('game_game_type_custom').value:document.getElementById('game_game_type').value
+                })
+            });
+            loadGames();
+        }
+        
+        async function addPlayerToGame(gid) {
+            const nameEl = document.getElementById('np_name_'+gid);
+            const buyinEl = document.getElementById('np_buyin_'+gid);
+            if (!nameEl.value.trim()) return;
+            await fetch('/api/games/'+gid+'/players', {
+                method: 'POST', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ player_name: nameEl.value.trim(), buy_in: Math.max(0, +buyinEl.value || 0) })
+            });
+            nameEl.value = ''; buyinEl.value = '';
+            loadGames();
+        }
+        
+        async function addBuyin(pid) {
+            const el = document.getElementById('buyin_'+pid);
+            if (!+el.value || +el.value <= 0) { el.value = ''; return; }
+            await fetch('/api/games/players/'+pid+'/buyin', {
+                method: 'POST', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ amount: +el.value })
+            });
+            el.value = '';
+            loadGames();
+        }
+        
+        async function deleteBuyin(bid) {
+            await fetch('/api/games/buyins/'+bid, { method: 'DELETE' });
+            loadGames();
+        }
+        
+        async function deletePlayer(pid) {
+            if (!confirm('确定删除该玩家？')) return;
+            await fetch('/api/games/players/'+pid, { method: 'DELETE' });
+            loadGames();
+        }
+        
+        async function setCashout(pid) {
+            const el = document.getElementById('cashout_'+pid);
+            await fetch('/api/games/players/'+pid+'/cashout', {
+                method: 'POST', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ amount: +el.value || 0 })
+            });
+            loadGames();
+        }
+        
+        async function clearCashout(pid) {
+            var el = document.getElementById('cashout_'+pid);
+            var oldVal = el ? el.value : '';
+            await fetch('/api/games/players/'+pid+'/cashout', {
+                method: 'POST', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ amount: null })
+            });
+            await loadGames();
+            var newEl = document.getElementById('cashout_'+pid);
+            if (newEl) newEl.value = oldVal;
+        }
+        
+        async function settleGame(gid) {
+            if (!confirm('确定结算此牌局？')) return;
+            await fetch('/api/games/'+gid+'/settle', { method: 'POST' });
+            loadGames();
+        }
+        
+        async function deleteGame(gid) {
+            if (!confirm('确定删除此牌局？')) return;
+            await fetch('/api/games/'+gid, { method: 'DELETE' });
+            loadGames();
+        }
+        
+        function formatDuration(ms) {
+            var h = Math.floor(ms / 3600000);
+            var m = Math.floor((ms % 3600000) / 60000);
+            return h + 'h ' + m + 'm';
+        }
+        
+        function updateTimers() {
+            document.querySelectorAll('.game-timer').forEach(function(el) {
+                var start = el.dataset.start;
+                if (!start) return;
+                var ms = Date.now() - new Date(start + 'Z').getTime();
+                if (ms < 0) ms = Date.now() - new Date(start).getTime();
+                el.textContent = formatDuration(ms);
+            });
+        }
+        
+        function renderGameCard(g, isActive) {
+            const totalBuyin = g.players.reduce(function(s,p){return s+p.buy_in},0);
+            const totalCashout = g.players.reduce(function(s,p){return s+(p.cash_out||0)},0);
+            let html = '<div class="game-card ' + g.status + '" data-started="' + (g.started_at||g.created_at||'') + '">';
+            
+            // 标题行
+            if (!isActive) {
+                // 已结算：可点击展开
+                var dur = '';
+                if (g.started_at && g.settled_at) {
+                    dur = ' · ' + formatDuration(new Date(g.settled_at+'Z') - new Date(g.started_at+'Z'));
+                }
+                var diff = totalCashout - totalBuyin;
+                // 摘要：每人盈亏
+                var playerSummary = g.players.map(function(p){
+                    var pf = (p.cash_out||0) - p.buy_in;
+                    return '<span style="display:inline-block;padding:4px 12px;border-radius:20px;font-size:0.85em;font-weight:600;margin-right:4px;background:' + (pf>=0?'rgba(34,165,90,0.1)':'rgba(224,72,72,0.1)') + ';color:' + (pf>=0?'#22a55a':'#e04848') + ';">' + p.player_name + ' ' + (pf>=0?'+':'') + '$' + pf.toFixed(0) + '</span>';
+                }).join('');
+                html += '<h3 onclick="toggleGame(this)" style="cursor:pointer;">';
+                html += '<span>📍 ' + (g.location||'未知') + ' · ' + (g.game_type||'') + ' · ' + g.date + '</span>';
+                html += '<span class="game-status settled">已结算' + dur + '</span>';
+                html += '</h3>';
+                html += '<div style="font-size:0.85em;padding:4px 0;">' + playerSummary + '<span style="color:#666;margin-left:10px;">⏱' + (dur ? dur.replace(' · ','') : '未知') + '</span></div>';
+                // 可折叠详情
+                html += '<div class="game-detail" style="display:none;">';
+                html += '<div class="game-summary"><span>总买入: $' + totalBuyin + '</span>';
+                html += '<span>总结算: $' + totalCashout + '</span>';
+                html += '<span class="' + (diff>=0?'positive':'negative') + '">差额: $' + diff.toFixed(0) + '</span>';
+                var totalBuyinCount = g.players.reduce(function(s,p){return s+(p.buyins||[]).length},0);
+                html += '<span>买入 ' + totalBuyinCount + ' 次</span></div>';
+                html += '<div style="display:grid;grid-template-columns:1fr 80px 80px 100px;gap:8px;padding:8px 0;font-size:0.8em;color:#666;border-bottom:1px solid rgba(255,255,255,0.1);">';
+                html += '<span>玩家</span><span>买入</span><span>结算</span><span>盈亏</span></div>';
+                g.players.forEach(function(p) {
+                    var profit = (p.cash_out||0) - p.buy_in;
+                    html += '<div style="display:grid;grid-template-columns:1fr 80px 80px 100px;gap:8px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.06);align-items:center;">';
+                    html += '<span class="game-player-name">' + p.player_name + '</span>';
+                    html += '<span style="color:#888">$' + p.buy_in + '</span>';
+                    html += '<span style="color:#888">$' + (p.cash_out||0) + '</span>';
+                    html += '<span class="profit ' + (profit>=0?'positive':'negative') + '" style="font-size:1.1em">' + (profit>=0?'+':'') + '$' + profit.toFixed(0) + '</span>';
+                    html += '</div>';
+                });
+                // 买入时间线
+                var allBuyins = [];
+                g.players.forEach(function(p) {
+                    (p.buyins||[]).forEach(function(b) {
+                        allBuyins.push({name: p.player_name, amount: b.amount, time: b.created_at});
+                    });
+                });
+                allBuyins.sort(function(a,b){ return (a.time||'').localeCompare(b.time||''); });
+                if (allBuyins.length) {
+                    html += '<div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(180,130,140,0.08);font-size:0.75em;color:#cbb5b8;">';
+                    html += '<div style="margin-bottom:6px;color:#b08a90;">📝 买入记录</div>';
+                    allBuyins.forEach(function(b) {
+                        var t = '';
+                        if (b.time) { var d = new Date(b.time+'Z'); if(isNaN(d))d=new Date(b.time); t=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); }
+                        html += '<div style="padding:2px 0;">' + t + '  ' + b.name + '  +$' + b.amount + '</div>';
+                    });
+                    html += '</div>';
+                }
+                html += '<div class="game-actions"><button class="game-btn danger" onclick="deleteGame(' + g.id + ')">删除</button></div>';
+                html += '</div>'; // close game-detail
+            } else {
+                // 进行中：全部展开
+                html += '<h3><span>📍 ' + (g.location||'未知') + ' · ' + (g.game_type||'') + ' · ' + g.date + '</span>';
+                html += '<span class="game-status active">进行中 · <span class="game-timer" data-start="' + (g.started_at||g.created_at||'') + '"></span></span>';
+                html += '</h3>';
+                // Lucky Hand
+                var lh = localStorage.getItem('lh_'+g.id);
+                if (lh) {
+                    lh = JSON.parse(lh);
+                    html += '<div style="padding:8px 12px;margin-bottom:10px;background:rgba(244,160,181,0.08);border-radius:10px;font-size:0.9em;display:flex;align-items:center;gap:8px;">';
+                    html += '🍀 Lucky Hand: <span style="font-weight:700;font-size:1.1em;">'+formatHand(lh)+'</span>';
+                    html += '<span onclick="clearLucky('+g.id+')" style="margin-left:auto;cursor:pointer;color:#666;font-size:0.8em;">✕</span></div>';
+                } else {
+                    html += '<div style="margin-bottom:10px;">';
+                    html += '<span class="lh-toggle" onclick="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\';" style="cursor:pointer;color:#b08a90;font-size:0.85em;" onmouseover="this.style.color=\'#d4727e\'" onmouseout="this.style.color=\'#b08a90\'">🍀</span>';
+                    html += '<div style="display:none;gap:5px;align-items:center;font-size:0.85em;">';
+                    html += '<span onclick="this.parentElement.style.display=\'none\';this.parentElement.previousElementSibling.style.display=\'\';" style="cursor:pointer;">🍀</span>';
+                    html += '<input type="text" id="lh_rank_'+g.id+'" placeholder="AK" style="width:50px;padding:5px 8px;border:1px solid rgba(180,130,140,0.12);border-radius:8px;background:#fdf5f3;color:#3a2a2e;font-size:0.95em;font-weight:600;text-transform:uppercase;text-align:center;">';
+                    html += '<span onclick="pickSuitFor('+g.id+',\'s\')" style="cursor:pointer;font-size:1em;padding:2px 4px;border-radius:4px;">♠</span>';
+                    html += '<span onclick="pickSuitFor('+g.id+',\'h\')" style="cursor:pointer;font-size:1em;color:#ef4444;padding:2px 4px;border-radius:4px;">♥</span>';
+                    html += '<span onclick="pickSuitFor('+g.id+',\'d\')" style="cursor:pointer;font-size:1em;color:#4facfe;padding:2px 4px;border-radius:4px;">♦</span>';
+                    html += '<span onclick="pickSuitFor('+g.id+',\'c\')" style="cursor:pointer;font-size:1em;color:#22c55e;padding:2px 4px;border-radius:4px;">♣</span>';
+                    html += '<span id="lh_preview_'+g.id+'" style="font-weight:700;font-size:1.2em;"></span>';
+                    html += '<button class="game-btn cashout" onclick="confirmLucky('+g.id+')" style="padding:4px 10px;font-size:0.8em;">✓</button>';
+                    html += '<span onclick="undoLucky('+g.id+')" style="cursor:pointer;color:#b08a90;font-size:1em;">↩</span>';
+                    html += '</div></div>';
+                }
+                html += '<div class="game-summary"><span>总买入: $' + totalBuyin + '</span></div>';
+                g.players.forEach(function(p) {
+                    var profit = (p.cash_out||0) - p.buy_in;
+                    html += '<div class="game-player-row">';
+                    html += '<span class="game-player-name">' + p.player_name + ' <span onclick="deletePlayer(' + p.id + ')" style="cursor:pointer;color:#ef4444;font-size:0.7em;opacity:0.5;">✕</span></span>';
+                    html += '<span class="tag" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">';
+                    var buyins = p.buyins || [];
+                    buyins.forEach(function(b, i) {
+                        if (i > 0) html += ' + ';
+                        html += '<span style="display:inline-flex;align-items:center;gap:2px;background:rgba(255,255,255,0.08);padding:2px 8px;border-radius:6px;font-size:0.85em;">';
+                        html += '$' + b.amount;
+                        html += '<span class="del-buyin" data-bid="' + b.id + '" style="cursor:pointer;color:#ef4444;margin-left:4px;">✕</span>';
+                        html += '</span>';
+                    });
+                    html += ' = $' + p.buy_in + '</span>';
+                    html += '<input type="number" id="buyin_' + p.id + '" placeholder="$">';
+                    html += '<button class="game-btn buyin" onclick="addBuyin(' + p.id + ')">+Buy</button>';
+                    html += '<input type="number" id="cashout_' + p.id + '" placeholder="Cash out" value="' + (p.cash_out||'') + '">';
+                    if (p.cash_out !== null && p.cash_out !== undefined) {
+                        html += '<button class="game-btn cashout" onclick="clearCashout(' + p.id + ')">结算</button>';
+                        var pf = p.cash_out - p.buy_in;
+                        html += '<span class="profit ' + (pf>=0?'positive':'negative') + '" style="font-weight:700;">' + (pf>=0?'+':'') + '$' + pf.toFixed(0) + '</span>';
+                    } else {
+                        html += '<button class="game-btn cashout" onclick="setCashout(' + p.id + ')">结算</button>';
+                    }
+                    html += '</div>';
+                });
+                html += '<div class="add-player-row">';
+                html += '<input type="text" id="np_name_' + g.id + '" placeholder="玩家名">';
+                html += '<input type="number" id="np_buyin_' + g.id + '" placeholder="首次买入" style="width:100px">';
+                html += '<button class="game-btn buyin" onclick="addPlayerToGame(' + g.id + ')">添加玩家</button>';
+                html += '</div><div class="game-actions">';
+                html += '<button class="game-btn settle" onclick="settleGame(' + g.id + ')">结算牌局</button>';
+                html += '<button class="game-btn danger" onclick="deleteGame(' + g.id + ')">删除</button>';
+                html += '</div>';
+                // 买入时间线
+                var allBuyins = [];
+                g.players.forEach(function(p) {
+                    (p.buyins||[]).forEach(function(b) {
+                        allBuyins.push({name: p.player_name, amount: b.amount, time: b.created_at});
+                    });
+                });
+                allBuyins.sort(function(a,b){ return (a.time||'').localeCompare(b.time||''); });
+                if (allBuyins.length) {
+                    html += '<div style="margin-top:15px;padding-top:12px;border-top:1px solid rgba(180,130,140,0.08);font-size:0.75em;color:#cbb5b8;">';
+                    html += '<div style="margin-bottom:6px;color:#b08a90;">📝 买入记录</div>';
+                    allBuyins.forEach(function(b) {
+                        var t = '';
+                        if (b.time) { var d = new Date(b.time+'Z'); if(isNaN(d))d=new Date(b.time); t=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); }
+                        html += '<div style="padding:2px 0;">' + t + '  ' + b.name + '  +$' + b.amount + '</div>';
+                    });
+                    html += '</div>';
+                }
+            }
+            html += '</div>';
+            return html;
+        }
+        
+        function toggleGame(el) {
+            var detail = el.parentElement.querySelector('.game-detail');
+            if (detail) detail.style.display = detail.style.display === 'none' ? 'block' : 'none';
+        }
+        
+        function renderGames() {
+            var active = games.filter(function(g){return g.status==='active'});
+            var settled = games.filter(function(g){return g.status!=='active'});
+            
+            var el = document.getElementById('gameList');
+            if (!active.length) {
+                el.innerHTML = '<p style="text-align:center;color:#666;padding:40px;">暂无进行中的牌局</p>';
+            } else {
+                el.innerHTML = active.map(function(g){return renderGameCard(g, true)}).join('');
+            }
+            
+            var hel = document.getElementById('historyList');
+            if (hel) {
+                renderHistory();
+            }
+            updateTimers();
+        }
+        
+        // 事件委托处理删除买入
+        document.addEventListener('click', function(e) {
+            var t = e.target;
+            if (t.classList.contains('del-buyin') && t.dataset.bid) {
+                deleteBuyin(t.dataset.bid);
+            }
+        });
+        
+        loadGames();
+        
+        // 实时更新计时器
+        setInterval(updateTimers, 60000);
+
+        // ---- Lucky Hand ----
+        var playerEmojis = {};
+        var emojiPool = ['🧡','💛','💚','💙','💜','🤎','🖤','🤍','🩵'];
+        var usedEmojis = [];
+        function getPlayerEmoji(name) {
+            if (!playerEmojis[name]) {
+                var available = emojiPool.filter(function(e){ return usedEmojis.indexOf(e) === -1; });
+                if (!available.length) available = emojiPool;
+                var hash = 0;
+                for (var i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+                var pick = available[Math.abs(hash) % available.length];
+                playerEmojis[name] = pick;
+                usedEmojis.push(pick);
+            }
+            return playerEmojis[name];
+        }
+
+        var luckyCards = {}; // { gid: ['Ah','Ks'] }
+        
+        function formatHand(s) {
+            return s.replace(/([hdsc])/gi, function(m) {
+                var map = {h:'<span style="color:#ef4444">♥</span>',d:'<span style="color:#4facfe">♦</span>',s:'<span style="color:#ccc">♠</span>',c:'<span style="color:#22c55e">♣</span>'};
+                return map[m.toLowerCase()] || m;
+            });
+        }
+        function pickSuitFor(gid, suit) {
+            var input = document.getElementById('lh_rank_'+gid);
+            var rank = input.value.trim().toUpperCase();
+            if (!rank) return;
+            if (!luckyCards[gid]) luckyCards[gid] = [];
+            // 支持输入多个字符如 "AK"，每个字符配同一个花色
+            for (var i = 0; i < rank.length; i++) {
+                luckyCards[gid].push(rank[i] + suit);
+            }
+            input.value = '';
+            var el = document.getElementById('lh_preview_'+gid);
+            if (el) el.innerHTML = luckyCards[gid].map(function(c){ return formatHand(c); }).join(' ');
+        }
+        function undoLucky(gid) {
+            if (!luckyCards[gid] || !luckyCards[gid].length) return;
+            luckyCards[gid].pop();
+            var el = document.getElementById('lh_preview_'+gid);
+            if (el) el.innerHTML = luckyCards[gid].map(function(c){ return formatHand(c); }).join(' ');
+        }
+        function confirmLucky(gid) {
+            if (!luckyCards[gid] || !luckyCards[gid].length) return;
+            var hand = luckyCards[gid].join(' ').toUpperCase();
+            localStorage.setItem('lh_'+gid, JSON.stringify(hand));
+            delete luckyCards[gid];
+            renderGames();
+        }
+        function clearLucky(gid) {
+            localStorage.removeItem('lh_'+gid);
+            delete luckyCards[gid];
+            renderGames();
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script>
+        flatpickr('#game_date', {
+            dateFormat: 'Y-m-d',
+            defaultDate: 'today',
+            disableMobile: true,
+            appendTo: document.body
+        });
+    </script>
+</body>
+</html>
