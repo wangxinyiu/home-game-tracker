@@ -448,6 +448,8 @@
         });
 
         let games = [];
+        var settledPlayers = {}; // pid -> profit number or undefined
+        var lastCashoutVal = {}; // pid -> last settled cashout value
         
         async function loadGames() {
             games = await (await fetch('/api/games')).json();
@@ -500,25 +502,44 @@
             loadGames();
         }
         
-        async function setCashout(pid) {
-            const el = document.getElementById('cashout_'+pid);
+        async function toggleSettle(pid, buyIn) {
+            var el = document.getElementById('cashout_'+pid);
+            var val = el ? +el.value : 0;
+            if (el && el.value === '') {
+                // no value entered, hide profit
+                delete settledPlayers[pid];
+                renderGames();
+                return;
+            }
+            if (settledPlayers[pid] !== undefined && val === lastCashoutVal[pid]) {
+                // same value, toggle off
+                delete settledPlayers[pid];
+                // save to DB still
+                await fetch('/api/games/players/'+pid+'/cashout', {
+                    method:'POST', headers:{'Content-Type':'application/json'},
+                    body: JSON.stringify({amount: val})
+                });
+                renderGames();
+                return;
+            }
+            // save and show
             await fetch('/api/games/players/'+pid+'/cashout', {
-                method: 'POST', headers: {'Content-Type':'application/json'},
-                body: JSON.stringify({ amount: +el.value || 0 })
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({amount: val})
             });
+            settledPlayers[pid] = val - buyIn;
+            lastCashoutVal[pid] = val;
             loadGames();
         }
         
         async function clearCashout(pid) {
-            var el = document.getElementById('cashout_'+pid);
-            var oldVal = el ? el.value : '';
+            delete settledPlayers[pid];
+            delete lastCashoutVal[pid];
             await fetch('/api/games/players/'+pid+'/cashout', {
-                method: 'POST', headers: {'Content-Type':'application/json'},
-                body: JSON.stringify({ amount: null })
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({amount: null})
             });
-            await loadGames();
-            var newEl = document.getElementById('cashout_'+pid);
-            if (newEl) newEl.value = oldVal;
+            loadGames();
         }
         
         async function settleGame(gid) {
@@ -654,13 +675,11 @@
                     html += ' = $' + p.buy_in + '</span>';
                     html += '<input type="number" id="buyin_' + p.id + '" placeholder="$">';
                     html += '<button class="game-btn buyin" onclick="addBuyin(' + p.id + ')">+Buy</button>';
-                    html += '<input type="number" id="cashout_' + p.id + '" placeholder="Cash out" value="' + (p.cash_out||'') + '">';
-                    if (p.cash_out !== null && p.cash_out !== undefined) {
-                        html += '<button class="game-btn cashout" onclick="clearCashout(' + p.id + ')">结算</button>';
-                        var pf = p.cash_out - p.buy_in;
-                        html += '<span class="profit ' + (pf>=0?'positive':'negative') + '" style="font-weight:700;">' + (pf>=0?'+':'') + '$' + pf.toFixed(0) + '</span>';
-                    } else {
-                        html += '<button class="game-btn cashout" onclick="setCashout(' + p.id + ')">结算</button>';
+                    html += '<input type="number" id="cashout_' + p.id + '" placeholder="Cash out" value="' + (p.cash_out?p.cash_out:'') + '">';
+                    html += '<button class="game-btn cashout" onclick="toggleSettle(' + p.id + ',' + p.buy_in + ')">结算</button>';
+                    var showProfit = settledPlayers[p.id];
+                    if (showProfit !== undefined) {
+                        html += '<span class="profit ' + (showProfit>=0?'positive':'negative') + '" style="font-weight:700;">' + (showProfit>=0?'+':'') + '$' + showProfit.toFixed(0) + '</span>';
                     }
                     html += '</div>';
                 });
