@@ -331,6 +331,7 @@
         }
         .game-player-row:last-child { border: none; }
         .game-player-name { font-weight: 600; min-width: 80px; font-size: 0.95em; }
+        .player-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
         .game-player-row .tag { font-size: 0.9em; color: #b08a90; }
         .game-player-row input {
             width: 90px; padding: 8px 10px; border: 1px solid rgba(180,130,140,0.07); border-radius: 8px;
@@ -453,6 +454,16 @@
         
         async function loadGames() {
             games = await (await fetch('/api/games')).json();
+            games.forEach(function(g) {
+                if (g.status === 'active') {
+                    g.players.forEach(function(p) {
+                        if (p.cash_out) {
+                            settledPlayers[p.id] = p.cash_out - p.buy_in;
+                            lastCashoutVal[p.id] = p.cash_out;
+                        }
+                    });
+                }
+            });
             renderGames();
         }
         
@@ -672,20 +683,25 @@
                         html += '<span class="del-buyin" data-bid="' + b.id + '" style="cursor:pointer;color:#ef4444;margin-left:4px;">✕</span>';
                         html += '</span>';
                     });
-                    html += ' = $' + p.buy_in + '</span>';
+                    var showProfit = settledPlayers[p.id];
+                    html += ' = $' + p.buy_in;
+                    if (showProfit !== undefined) {
+                        var co = lastCashoutVal[p.id];
+                        html += ' <span style="color:#b08a90;">(C/O $' + co + ')</span>';
+                        html += ' <span class="profit ' + (showProfit>=0?'positive':'negative') + '" style="font-weight:700;">→ ' + (showProfit>=0?'+':'') + '$' + showProfit.toFixed(0) + '</span>';
+                    }
+                    html += '</span>';
+                    html += '<span class="player-actions">';
                     html += '<input type="number" id="buyin_' + p.id + '" placeholder="$">';
                     html += '<button class="game-btn buyin" onclick="addBuyin(' + p.id + ')">+Buy</button>';
                     html += '<input type="number" id="cashout_' + p.id + '" placeholder="Cash out" value="' + (p.cash_out?p.cash_out:'') + '">';
                     html += '<button class="game-btn cashout" onclick="toggleSettle(' + p.id + ',' + p.buy_in + ')">结算</button>';
-                    var showProfit = settledPlayers[p.id];
-                    if (showProfit !== undefined) {
-                        html += '<span class="profit ' + (showProfit>=0?'positive':'negative') + '" style="font-weight:700;">' + (showProfit>=0?'+':'') + '$' + showProfit.toFixed(0) + '</span>';
-                    }
+                    html += '</span>';
                     html += '</div>';
                 });
                 html += '<div class="add-player-row">';
-                html += '<input type="text" id="np_name_' + g.id + '" placeholder="玩家名">';
-                html += '<input type="number" id="np_buyin_' + g.id + '" placeholder="首次买入" style="width:100px">';
+                html += '<input type="text" id="np_name_' + g.id + '" placeholder="Name">';
+                html += '<input type="number" id="np_buyin_' + g.id + '" placeholder="Buy in" style="width:100px">';
                 html += '<button class="game-btn buyin" onclick="addPlayerToGame(' + g.id + ')">添加玩家</button>';
                 html += '</div><div class="game-actions">';
                 html += '<button class="game-btn settle" onclick="settleGame(' + g.id + ')">结算牌局</button>';
